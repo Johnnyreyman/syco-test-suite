@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+cli=/usr/local/lib/syco/opencode
+# Bun's Linux baseline still needs SSE4.2 and POPCNT. On older x86-64
+# machines emulate only this process, not the whole live desktop.
+if [ "${SYCO_OPENCODE_EMULATE:-0}" = 1 ] ||
+   ! awk '/^flags[[:space:]]*:/ { ok = / sse4_2 / && / popcnt /; exit } END { exit !ok }' /proc/cpuinfo
+then
+    # A detached server could re-exec Bun outside the emulator.
+    case " $* " in
+        *" --standalone "*|*" --server "*|*" --version "*|*" --help "*) ;;
+        *) set -- --standalone "$@" ;;
+    esac
+    exec /usr/bin/qemu-x86_64 -cpu Nehalem "$cli" "$@"
+fi
+exec "$cli" "$@"

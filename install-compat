@@ -1,0 +1,11 @@
+#!/bin/bash
+# Extract just the static x86-64 interpreter from the signed distro package.
+set -euo pipefail
+cd /kit/work/root
+chroot . apt-get -o Dir::Etc::sourceparts=- -o Acquire::Retries=2 \
+    --no-install-recommends -y --download-only install qemu-user
+deb=(var/cache/apt/archives/qemu-user_*.deb)
+test "${#deb[@]}" -eq 1
+chroot . dpkg-deb --fsys-tarfile "/${deb[0]}" | tar -xf - \
+    ./usr/bin/qemu-x86_64 ./usr/share/doc/qemu-user/copyright
+chroot . dpkg-deb -f "/${deb[0]}" Version >usr/share/doc/qemu-user/version

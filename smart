@@ -1,0 +1,14 @@
+#!/bin/bash
+set -u
+scan=$(smartctl --scan-open) || exit 1
+if [[ -z $scan ]]; then
+    echo 'No supported SMART devices detected.'
+    exit 1
+fi
+status=0
+while read -r device flag type rest; do
+    [[ $device == /dev/* && $flag == -d ]] || continue
+    echo "=== $device ($type) ==="
+    smartctl -iHA -d "$type" "$device" || status=1
+done <<< "$scan"
+exit "$status"

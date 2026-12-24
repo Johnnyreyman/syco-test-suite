@@ -1,0 +1,90 @@
+#!/bin/bash
+set -euo pipefail
+cd /kit/work/root
+for db in daily main bytecode; do test -s var/lib/clamav/$db.cvd; done
+sed -i '/^NotifyClamd /d' etc/clamav/freshclam.conf
+chroot . chown clamav:clamav /var/lib/clamav
+rm -f usr/sbin/policy-rc.d etc/apt/sources.list.d/brave.list etc/xdg/autostart/lcos-trust-installer.desktop usr/share/applications/lcos-installer.desktop usr/lib/live/config/2000-lcos-installer-desktop
+rm -rf etc/calamares etc/sudoers.d/lcos-live-calamares usr/lib/lcos/lcos-calamares-* usr/local/bin/lcos-trust-installer
+rm -rf var/lib/apt/lists/*
+: > etc/resolv.conf
+: > var/log/clamav/freshclam.log
+install -m755 /kit/syco-test-suite.py usr/local/bin/syco-test-suite
+install -m644 /kit/syco_recovery.py usr/local/bin/syco_recovery.py
+install -m644 /kit/syco_backup{,_ui}.py usr/local/bin/
+for tool in ddrescue ddrescuelog testdisk photorec bwrap; do chroot . which "$tool"; done
+install -m755 /kit/smart usr/local/bin/syco-test-suite-smart
+install -Dm755 /kit/bin/opencode usr/local/lib/syco/opencode
+install -m755 /kit/opencode-launch usr/local/bin/opencode
+install -m644 /kit/opencode.desktop usr/share/applications/syco-opencode.desktop
+for tool in git rg qemu-x86_64 opencode; do chroot . which "$tool"; done
+# Optional bundled binaries (copied into project bin/ before build)
+for bin in input-leap input-leapc input-leaps; do
+    if [ -f "/kit/bin/$bin" ]; then
+        install -m755 "/kit/bin/$bin" "usr/local/bin/$bin"
+    fi
+done
+install -m644 /kit/input-leap-client.desktop etc/xdg/autostart/input-leap-client.desktop
+for path in usr/share/applications etc/xdg/autostart; do install -m644 /kit/syco-test-suite.desktop "$path/syco-test-suite.desktop"; done
+for path in etc/skel/.config/xfce4 etc/xdg/xfce4; do
+    rm -f "$path/panel/launcher-3/brave-origin.desktop"
+    install -m644 /kit/syco-test-suite.desktop "$path/panel/launcher-3/syco-test-suite.desktop"
+    sed -i 's/brave-origin.desktop/syco-test-suite.desktop/g' "$path/panel/default.xml" "$path/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+done
+chroot . dpkg-query -W -f='${binary:Package}\t${Version}\n' > ../iso/live/filesystem.packages
+cp boot/memtest86+* ../iso/boot/
+kernel=(boot/vmlinuz-*deb13-amd64)
+test "${#kernel[@]}" = 1
+version=${kernel[0]#boot/vmlinuz-}
+sbverify --list "${kernel[0]}" | grep 'Debian Secure Boot'
+chroot . lsinitramfs "/boot/initrd.img-$version" > ../initrd-files
+grep -qx 'scripts/live' ../initrd-files
+cp "${kernel[0]}" ../iso/live/vmlinuz
+cp "boot/initrd.img-$version" ../iso/live/initrd.img
+cd ../iso
+rm -rf install tools
+sed -i '1s/.*/# SyCo Test Suite live boot/; /^# You can add more entries/,/^fi$/d' boot/grub/grub.cfg
+sed -i 's/Live system (amd64)/SyCo Test Suite Live (LCOS amd64)/;s/hostname=LCOS/hostname=syco-test-suite/g' boot/grub/grub.cfg
+if ! grep -q 'Memtest86+' boot/grub/grub.cfg; then
+cat >> boot/grub/grub.cfg <<'GRUB'
+set timeout=8
+if [ "$lockdown" != "y" ]; then
+menuentry 'Memtest86+ (full RAM test)' {
+    if [ "$grub_cpu" = "i386" ]; then
+        chainloader /boot/memtest86+ia32.efi
+    else
+        chainloader /boot/memtest86+x64.efi
+    fi
+}
+fi
+GRUB
+fi
+sed -i 's/timeout 0/timeout 80/;s/menu title LCOS/menu title SyCo Test Suite/' isolinux/isolinux.cfg isolinux/menu.cfg
+sed -i 's/\^LCOS live/^SyCo Test Suite Live/;s/hostname=LCOS/hostname=syco-test-suite/g' isolinux/live.cfg
+if ! grep -q 'Memtest86+' isolinux/live.cfg; then
+cat >> isolinux/live.cfg <<'BIOS'
+
+label memory
+    menu label ^Memtest86+ (full RAM test)
+    linux /boot/memtest86+x64.bin
+BIOS
+fi
+mksquashfs ../root live/filesystem.squashfs -noappend -no-progress -comp zstd -Xcompression-level 10 -b 512K -processors 6 -mem 768M
+files=(boot/memtest86+* boot/grub/grub.cfg isolinux/{live,isolinux,menu}.cfg live/filesystem.{packages,squashfs} live/vmlinuz live/initrd.img)
+for hash in sha256sum md5sum; do
+    sed -i '/  \.\/install\//d; /  \.\/tools\//d' "$hash.txt"
+    sed -i '/-7\.2\.15-lunduke$/d' "$hash.txt"
+    for f in "${files[@]}"; do
+        sed -i "\|  ./$f\$|d" "$hash.txt"
+        "$hash" "./$f" >> "$hash.txt"
+    done
+done
+args=()
+for f in "${files[@]}" sha256sum.txt md5sum.txt; do args+=(-map "$f" "/$f"); done
+out=/kit/SyCo-Test-Suite-LCOS-amd64.iso
+rm -f ../new.iso
+xorriso -indev ../base.iso -outdev ../new.iso -rm_r /install /tools -- -rm /live/vmlinuz-7.2.15-lunduke /live/initrd.img-7.2.15-lunduke -- "${args[@]}" -boot_image any replay -volid SYCO_TEST_SUITE
+mv ../new.iso "$out"
+cd /kit
+sha256sum SyCo-Test-Suite-LCOS-amd64.iso > SyCo-Test-Suite-LCOS-amd64.iso.sha256
+chown --reference=syco-test-suite.py "$out" "$out.sha256"

@@ -1,0 +1,20 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+mode=${1:-bios}
+args=()
+if [[ $mode == uefi ]]; then args+=(-bios /usr/share/ovmf/OVMF.fd); fi
+iso=${IMAGE:-SyCo-Test-Suite-LCOS-amd64.iso}
+if [[ $mode == secure ]]; then
+    ./run cat /usr/share/OVMF/OVMF_VARS_4M.ms.fd > work/secure.fd
+    args+=(-machine q35,smm=on -global driver=cfi.pflash01,property=secure,value=on
+           -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.ms.fd
+           -drive if=pflash,format=raw,file=work/secure.fd
+           -device qemu-xhci -drive if=none,id=stick,format=raw,readonly=on,file="$iso"
+           -device usb-storage,drive=stick,bootindex=1)
+elif [[ $mode == usb-bios ]]; then
+    args+=(-device qemu-xhci -drive if=none,id=stick,format=raw,readonly=on,file="$iso" -device usb-storage,drive=stick,bootindex=1)
+else
+    args+=(-cdrom "$iso" -boot d)
+fi
+exec docker run --rm --userns=host --device /dev/kvm -v "$PWD:/kit" --user "$(id -u):$(id -g)" syco-test-suite-builder qemu-system-x86_64 -accel kvm -cpu host -m 3072 -smp 2 -nic none -display none -monitor unix:/kit/work/$mode.sock,server=on,wait=off "${args[@]}"

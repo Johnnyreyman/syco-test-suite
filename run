@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+exec docker run --rm --userns=host -v "$PWD:/kit" syco-test-suite-builder "$@"

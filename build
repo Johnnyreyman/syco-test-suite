@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p work
+if [[ ! -f work/base.iso ]]; then
+    curl -fL --retry 3 -o work/download.iso https://github.com/BryanLunduke/LCOS/releases/download/1.0.2/lcos-102.iso
+    mv work/download.iso work/base.iso
+fi
+echo '85eb81b2b4eafb7654cfc4648e0dbf9cae69454ca16f8cfce318c060616699c2  work/base.iso' | sha256sum -c -
+if [[ ! -s bin/opencode ]]; then
+    mkdir -p bin
+    curl -fL --retry 3 -o work/opencode-cli.tgz https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64-baseline.tar.gz
+    echo '44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def  work/opencode-cli.tgz' | sha256sum -c -
+    tar -xzf work/opencode-cli.tgz -C bin opencode
+fi
+echo '68a16c6e3c1ee6d1872bfdc8d5f42aeedfed863cfff3fc4a69e895678d9e025b  bin/opencode' | sha256sum -c -
+docker build -t syco-test-suite-builder .
+./run bash -ec '
+rm -rf work/iso work/root
+xorriso -osirrox on -indev work/base.iso -extract / work/iso
+unsquashfs -no-progress -d work/root work/iso/live/filesystem.squashfs
+bash install
+bash signed-kernel
+bash pack
+bash usb-image'
+cp -f work/iso/live/filesystem.packages manifest.tsv
+chmod u+w manifest.tsv
+docker run --rm --userns=host -v "$PWD:/kit:ro" --tmpfs /kit/work/root/tmp syco-test-suite-builder bash test-scan
+./run rm -rf work/root work/iso

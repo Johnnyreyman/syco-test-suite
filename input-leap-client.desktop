@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Input Leap Client
+Comment=Connect to Input Leap server
+Exec=sh -lc 'sleep 5; exec /usr/local/bin/input-leapc --name syco-live OMLx-Dell-G.local:24800'
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=XFCE;

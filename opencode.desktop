@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OpenCode CLI
+Comment=Open the interactive CLI; use /connect and /models to configure this live session
+Icon=utilities-terminal
+Exec=xfce4-terminal --disable-server --hold --title=OpenCode --execute /usr/local/bin/opencode --standalone
+Terminal=false
+Categories=Development;Utility;

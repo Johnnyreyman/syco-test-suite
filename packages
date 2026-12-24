@@ -1,0 +1,12 @@
+python3-gi gir1.2-gtk-3.0 xfce4-terminal
+clamav clamav-freshclam
+inxi lshw dmidecode pciutils usbutils hwinfo
+lm-sensors psensor stress-ng memtester memtest86+ htop
+smartmontools nvme-cli gsmartcontrol gnome-disk-utility hdparm
+gddrescue ddrescueview ddrutility testdisk bubblewrap
+mesa-utils glmark2-x11 vulkan-tools mesa-vulkan-drivers
+iperf3 ethtool iw rfkill iputils-ping
+alsa-utils pavucontrol evtest
+udisks2 ntfs-3g exfatprogs dosfstools cryptsetup dislocker
+netsurf-gtk ca-certificates
+git ripgrep

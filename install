@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+cd /kit/work/root
+cp /etc/resolv.conf etc/
+printf '#!/bin/sh\nexit 101\n' > usr/sbin/policy-rc.d
+chmod +x usr/sbin/policy-rc.d
+ls -l dev/null
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+apt() { chroot . apt-get -o Dir::Etc::sourceparts=- -o Acquire::Retries=2 -o Acquire::Languages=none -o Dpkg::Use-Pty=0 "$@"; }
+apt -o APT::Update::Error-Mode=any update
+apt -y purge brave-origin abiword abiword-common libabiword-3.0 gnumeric gnumeric-common lcos-zork lunduke-city lunduke-paint calamares
+chroot . adduser --system --group --home /var/lib/clamav --no-create-home clamav
+apt -y --no-install-recommends --no-remove install $(cat /kit/packages)
+apt -y autoremove --purge
+bash /kit/install-compat
+chroot . update-rc.d clamav-freshclam disable
+chroot . update-rc.d smartmontools disable
+chroot . apt-get clean
+sed -i '/^NotifyClamd /d' etc/clamav/freshclam.conf
+chroot . chown clamav:clamav /var/lib/clamav
+chroot . freshclam --stdout

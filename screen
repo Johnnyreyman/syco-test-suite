@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+import os, socket, sys
+from PIL import Image
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+mode = sys.argv[1]
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(10)
+s.connect(f'work/{mode}.sock')
+def receive():
+    data = b''
+    while not data.endswith(b'(qemu) '):
+        chunk = s.recv(65536)
+        if not chunk:
+            sys.exit()
+        data += chunk
+receive()
+for cmd in sys.argv[2:] or [f'screendump work/{mode}.ppm']:
+    s.sendall((cmd+'\n').encode())
+    receive()
+    if cmd.startswith('screendump'):
+        image = Image.open(f'work/{mode}.ppm')
+        image.thumbnail((820, 620))
+        image.save(f'work/{mode}.png')

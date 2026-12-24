@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SyCo Test Suite
+Comment=Hardware diagnostics and ClamAV scanner
+Icon=utilities-system-monitor
+Exec=/usr/local/bin/syco-test-suite
+Terminal=false
+Categories=System;Utility;

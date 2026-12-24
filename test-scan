@@ -1,0 +1,10 @@
+#!/bin/bash
+set -eu
+cd /kit/work/root
+printf '%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > tmp/eicar.txt
+printf '%s' 'SyCo Test Suite clean file' > tmp/clean.txt
+for target in clean eicar; do
+    code=0
+    chroot . clamscan --stdout --infected --recursive --cross-fs=no --follow-dir-symlinks=0 --follow-file-symlinks=0 --alert-exceeds-max=yes -- /tmp/$target.txt || code=$?
+    if [[ $target == clean ]]; then test "$code" = 0; else test "$code" = 1; fi
+done

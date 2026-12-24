@@ -1,0 +1,8 @@
+work/
+*.iso
+*.sha256
+*.ppm
+*.img
+*.core
+__pycache__/
+bin/opencode

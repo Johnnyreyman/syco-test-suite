@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd /kit/work/root
+export LC_ALL=C DEBIAN_FRONTEND=noninteractive
+apt() { chroot . apt-get -o Dir::Etc::sourceparts=- -o Acquire::Retries=2 -o Dpkg::Use-Pty=0 -y "$@"; }
+apt -t excalibur-backports --no-install-recommends --no-remove install linux-image-amd64
+apt purge lunduke-linux-kernel linux-image-7.2.15-lunduke linux-headers-7.2.15-lunduke
+chroot . apt-get clean

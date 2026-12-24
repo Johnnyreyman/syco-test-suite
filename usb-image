@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+cd /kit/work
+out=SyCo-Test-Suite-USB.img
+rm -rf fat-tree fat.img "$out"
+mkdir fat-tree
+cp -al iso/{.disk,EFI,boot,live} fat-tree/
+rm -f fat-tree/boot/grub/efi.img fat-tree/live/*-7.2.15-lunduke
+cp iso/isolinux/isolinux.cfg fat-tree/syslinux.cfg
+cp iso/isolinux/{menu.cfg,live.cfg,stdmenu.cfg,utilities.cfg,splash.png} fat-tree/
+cp /usr/lib/syslinux/modules/bios/{vesamenu,libcom32,libutil,libmenu,hdt,libgpl}.c32 fat-tree/
+mkdir -p fat-tree/EFI/debian
+cp iso/boot/grub/loopback.cfg fat-tree/EFI/debian/grub.cfg
+cp iso/boot/grub/loopback.cfg fat-tree/EFI/boot/grub.cfg
+(
+ cd fat-tree
+ find . -type f -print0 | sort -z > ../fat-files
+ for hash in sha256sum md5sum; do xargs -0 "$hash" < ../fat-files > "$hash.txt"; done
+)
+# One active MBR EFI System Partition; the FAT starts at a 1 MiB boundary.
+truncate -s 2559M fat.img
+mkfs.fat -F32 -h 2048 -n SYCO_TEST fat.img
+mcopy -i fat.img -s fat-tree/.disk fat-tree/* ::/
+syslinux --install fat.img
+# Mirror the SYSLINUX boot sector into the FAT32 backup sector.
+dd if=fat.img of=fat.img bs=512 seek=6 count=1 conv=notrunc status=none
+fsck.fat -n fat.img
+truncate -s 2560M "$out"
+echo 'start=2048, type=ef, bootable' | sfdisk "$out"
+dd if=/usr/lib/syslinux/mbr/mbr.bin of="$out" bs=440 count=1 conv=notrunc status=none
+dd if=fat.img of="$out" bs=1M seek=1 conv=notrunc,sparse status=none
+mdir -i "$out@@1048576" ::/EFI/BOOT
+mv "$out" /kit/
+rm -rf fat-tree fat.img
+cd /kit
+sha256sum "$out" > "$out.sha256"
+chown --reference=usb-image "$out" "$out.sha256"
